@@ -77,6 +77,9 @@ Conventions:
 - **Check Inventory (`pages/check_inventory.php` + print report):** IN/OUT columns = restocks / net sales **inside the selected date range** (quantities converted to base units). **Final Stock = live `products.stock_quantity` (same field as POS availability), rolled back by restocks/sales after Date To** so Lifetime / Date To=today matches POS. Period IN−OUT can differ from Final when stock was changed without a restock/sale log (inventory qty edit, etc.). Opening qty typed at product create is the first restock on `products.created_at` (written by inventory add); Stock Logs labels that row **Opening** and shows a running **Balance After**. Summary cards for value / units in hand also use current `stock_quantity`.
 - **Roles (RBAC):** users have `role` ∈ Admin / Viewer / Customer / Dealer; enforcement via `hasPermission($action)` in functions.php; `filterDataByRole('table', rows)` restricts CSV data per role. If a request hits a page without permission it falls through to a generic "Unauthorized Access" die().
 - **Notifications:** `getGlobalNotifications()` in functions.php builds low-stock / expiry / debt alerts via session-dismissed ids (actions/dismiss_alert.php).
+- **Customer returns:** the return page exposes aggregate returned quantity per sale item as an editable final value. Editing it reconciles stock, sale total, `returns`/`return_items`, and customer Return ledger entries; reductions reverse stock and refund, while increases add both.
+- **Client pagination:** use `Pagination.render()` for shared JS pagination. Its controls call `Pagination.go()` and support named or inline callbacks; pages should clamp `currentPage` after filtering.
+- **Customer ledger table:** keep action buttons in a right-sticky column and use a fixed table layout without horizontal page scrolling.
 
 ## Instant Navigation (SPA) layer — READ BEFORE TOUCHING PAGES/HEADER
 

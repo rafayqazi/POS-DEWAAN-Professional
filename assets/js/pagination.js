@@ -4,6 +4,14 @@
  */
 
 const Pagination = {
+    callbacks: {},
+
+    go: function(containerId, page) {
+        if (this.callbacks[containerId]) {
+            this.callbacks[containerId](page);
+        }
+    },
+
     /**
      * Renders pagination controls into a container.
      * @param {string} containerId - ID of the container element.
@@ -15,6 +23,7 @@ const Pagination = {
     render: function(containerId, totalItems, currentPage, pageSize, onPageChange) {
         const container = document.getElementById(containerId);
         if (!container) return;
+        this.callbacks[containerId] = onPageChange;
 
         const totalPages = Math.ceil(totalItems / pageSize);
         if (totalPages <= 1) {
@@ -32,7 +41,7 @@ const Pagination = {
 
         // Previous Button
         html += `
-            <button onclick="${onPageChange.name}(${currentPage - 1})" 
+            <button onclick="Pagination.go('${containerId}', ${currentPage - 1})"
                     ${currentPage === 1 ? 'disabled' : ''} 
                     class="w-10 h-10 flex items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none shadow-sm">
                 <i class="fas fa-chevron-left text-xs"></i>
@@ -44,7 +53,7 @@ const Pagination = {
         for (let i = 1; i <= totalPages; i++) {
             if (i === 1 || i === totalPages || (i >= currentPage - range && i <= currentPage + range)) {
                 html += `
-                    <button onclick="${onPageChange.name}(${i})" 
+                    <button onclick="Pagination.go('${containerId}', ${i})"
                             class="w-10 h-10 flex items-center justify-center rounded-xl border ${i === currentPage ? 'bg-primary text-white border-primary shadow-lg shadow-teal-900/10' : 'bg-white text-gray-600 border-gray-100 hover:bg-gray-50'} font-bold text-xs transition active:scale-95 shadow-sm">
                         ${i}
                     </button>
@@ -56,7 +65,7 @@ const Pagination = {
 
         // Next Button
         html += `
-            <button onclick="${onPageChange.name}(${currentPage + 1})" 
+            <button onclick="Pagination.go('${containerId}', ${currentPage + 1})"
                     ${currentPage === totalPages ? 'disabled' : ''} 
                     class="w-10 h-10 flex items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none shadow-sm">
                 <i class="fas fa-chevron-right text-xs"></i>

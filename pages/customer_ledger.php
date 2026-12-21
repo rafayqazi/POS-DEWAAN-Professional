@@ -257,11 +257,11 @@ if ($linked_dealer_id) {
         </div>
         <div class="flex flex-col">
             <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 ml-1">From Date</label>
-            <input type="date" id="dateFrom" onchange="renderTable()" value="" class="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold focus:ring-2 focus:ring-purple-500 outline-none shadow-sm h-[42px]">
+            <input type="date" id="dateFrom" onchange="applyLedgerDateFilter()" value="" class="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold focus:ring-2 focus:ring-purple-500 outline-none shadow-sm h-[42px]">
         </div>
         <div class="flex flex-col">
             <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 ml-1">To Date</label>
-            <input type="date" id="dateTo" onchange="renderTable()" value="" class="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold focus:ring-2 focus:ring-purple-500 outline-none shadow-sm h-[42px]">
+            <input type="date" id="dateTo" onchange="applyLedgerDateFilter()" value="" class="p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold focus:ring-2 focus:ring-purple-500 outline-none shadow-sm h-[42px]">
         </div>
         <div class="flex flex-col">
             <label class="text-[10px] font-bold text-gray-400 uppercase mb-1 ml-1 opacity-0">Action</label>
@@ -308,20 +308,32 @@ if ($linked_dealer_id) {
             <i class="fas fa-scroll text-purple-500 mr-2"></i> Transaction History
         </h4>
     </div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-left">
+    <div class="overflow-x-hidden">
+        <table class="w-full text-left table-fixed">
+            <colgroup>
+                <col style="width:44px">
+                <col style="width:72px">
+                <col style="width:23%">
+                <col style="width:82px">
+                <col style="width:82px">
+                <col style="width:70px">
+                <col>
+                <col style="width:70px">
+                <col style="width:105px">
+                <col style="width:72px">
+            </colgroup>
             <thead class="bg-gray-50 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] border-b border-gray-100">
                 <tr>
-                    <th class="p-6 w-12 text-center">Sno#</th>
-                    <th class="p-6">Date</th>
-                    <th class="p-6">Products & QTY</th>
-                    <th class="p-6 text-right">Debit (Sale)</th>
-                    <th class="p-6 text-right">Credit (Paid)</th>
-                    <th class="p-6 text-right">Discount</th>
-                    <th class="p-6">Remarks</th>
-                    <th class="p-6">Due Date</th>
-                    <th class="p-6 text-right text-purple-600">Balance</th> 
-                    <th class="p-6 text-center">Actions</th>
+                    <th class="px-2 py-4 text-center">Sno#</th>
+                    <th class="px-2 py-4">Date</th>
+                    <th class="px-2 py-4">Products &amp; QTY</th>
+                    <th class="px-2 py-4 text-right">Debit (Sale)</th>
+                    <th class="px-2 py-4 text-right">Credit (Paid)</th>
+                    <th class="px-2 py-4 text-right">Discount</th>
+                    <th class="px-2 py-4">Remarks</th>
+                    <th class="px-2 py-4 text-center">Due Date</th>
+                    <th class="px-2 py-4 text-right text-purple-600">Balance</th>
+                    <th class="px-2 py-4 text-center sticky right-0 z-20 bg-gray-50 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.35)]">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50" id="ledgerBody"></tbody>
@@ -332,6 +344,24 @@ if ($linked_dealer_id) {
 
 <style>
     .italic-normal { font-style: normal !important; }
+    #ledgerBody td:last-child {
+        position: sticky;
+        right: 0;
+        z-index: 10;
+        background: white;
+        box-shadow: -8px 0 12px -10px rgba(15, 23, 42, 0.35);
+    }
+    #ledgerBody tr:hover td:last-child {
+        background: #fff;
+    }
+    #ledgerBody td:nth-child(3),
+    #ledgerBody td:nth-child(7) {
+        min-width: 0;
+    }
+    #ledgerBody td:nth-child(3) [style*="min-width:240px"] {
+        min-width: 0 !important;
+        max-width: 100%;
+    }
     .custom-scrollbar::-webkit-scrollbar { width: 4px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
     .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d1d1; border-radius: 10px; }
@@ -470,16 +500,55 @@ if ($linked_dealer_id) {
         const dateToVal = document.getElementById('dateTo').value;
         let filteredInfo = filterTransactions(allTxns, dateFromVal, dateToVal);
         const { finalTxns, openingBalance, stats } = filteredInfo;
+        const totalPages = Math.ceil(finalTxns.length / pageSize_Ledger);
+        if (totalPages > 0 && currentPage_Ledger > totalPages) currentPage_Ledger = totalPages;
+        if (currentPage_Ledger < 1) currentPage_Ledger = 1;
 
         document.getElementById('statTotalDue').innerText = formatCurrency(stats.balance);
-        document.getElementById('ledgerBody').innerHTML = generateTableRows(Pagination.paginate(finalTxns, currentPage_Ledger, pageSize_Ledger), openingBalance, dateFromVal, false);
-        
-        Pagination.render('ledgerPagination', finalTxns.length, currentPage_Ledger, pageSize_Ledger, (p) => {
-            currentPage_Ledger = p;
-            renderTable();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        const startIndex = (currentPage_Ledger - 1) * pageSize_Ledger;
+        const pageRows = finalTxns.slice(startIndex, startIndex + pageSize_Ledger);
+        document.getElementById('ledgerBody').innerHTML = generateTableRows(pageRows, openingBalance, dateFromVal, false);
+        renderLedgerPagination(finalTxns.length);
         document.getElementById('printBody').innerHTML = generateTableRows(finalTxns, openingBalance, dateFromVal, true, stats);
+    }
+
+    function changePageLedger(page) {
+        const dateFromVal = document.getElementById('dateFrom').value;
+        const dateToVal = document.getElementById('dateTo').value;
+        const filteredInfo = filterTransactions(allTxns, dateFromVal, dateToVal);
+        const totalPages = Math.max(1, Math.ceil(filteredInfo.finalTxns.length / pageSize_Ledger));
+        const nextPage = Math.max(1, Math.min(parseInt(page, 10) || 1, totalPages));
+        if (nextPage === currentPage_Ledger) return;
+        currentPage_Ledger = nextPage;
+        renderTable();
+        document.getElementById('ledgerBody')?.closest('.overflow-x-hidden')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderLedgerPagination(totalItems) {
+        const container = document.getElementById('ledgerPagination');
+        if (!container) return;
+        const totalPages = Math.ceil(totalItems / pageSize_Ledger);
+        if (totalPages <= 1) {
+            container.innerHTML = '';
+            return;
+        }
+
+        let html = '<div class="flex items-center justify-between gap-4"><div class="text-xs font-bold text-gray-400 uppercase tracking-widest">';
+        html += 'Showing ' + (((currentPage_Ledger - 1) * pageSize_Ledger) + 1) + ' to ' + Math.min(currentPage_Ledger * pageSize_Ledger, totalItems) + ' of ' + totalItems + ' entries';
+        html += '</div><div class="flex items-center gap-1">';
+        html += '<button type="button" onclick="changePageLedger(' + (currentPage_Ledger - 1) + ')" ' + (currentPage_Ledger === 1 ? 'disabled' : '') + ' class="w-10 h-10 flex items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none shadow-sm"><i class="fas fa-chevron-left text-xs"></i></button>';
+
+        for (let i = 1; i <= totalPages; i++) {
+            if (i === 1 || i === totalPages || (i >= currentPage_Ledger - 2 && i <= currentPage_Ledger + 2)) {
+                html += '<button type="button" onclick="changePageLedger(' + i + ')" class="w-10 h-10 flex items-center justify-center rounded-xl border ' + (i === currentPage_Ledger ? 'bg-primary text-white border-primary shadow-lg shadow-teal-900/10' : 'bg-white text-gray-600 border-gray-100 hover:bg-gray-50') + ' font-bold text-xs transition active:scale-95 shadow-sm">' + i + '</button>';
+            } else if (i === currentPage_Ledger - 3 || i === currentPage_Ledger + 3) {
+                html += '<span class="px-2 text-gray-400">...</span>';
+            }
+        }
+
+        html += '<button type="button" onclick="changePageLedger(' + (currentPage_Ledger + 1) + ')" ' + (currentPage_Ledger === totalPages ? 'disabled' : '') + ' class="w-10 h-10 flex items-center justify-center rounded-xl border border-gray-100 bg-white text-gray-500 hover:bg-gray-50 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none shadow-sm"><i class="fas fa-chevron-right text-xs"></i></button>';
+        html += '</div></div>';
+        container.innerHTML = html;
     }
 
     function filterTransactions(txns, fromDate, toDate) {
@@ -546,7 +615,7 @@ if ($linked_dealer_id) {
                 html += `</table>`;
                 return html;
             }
-            let html = `<div class="flex flex-col min-w-[240px] bg-gray-50/50 rounded-xl border border-gray-200 p-2 shadow-inner">
+            let html = `<div class="flex flex-col w-full max-w-full bg-gray-50/50 rounded-xl border border-gray-200 p-2 shadow-inner">
                             <div class="flex justify-between text-[7px] font-black text-gray-700 uppercase tracking-[0.2em] border-b border-gray-200 pb-1.5 mb-2 px-1">
                                 <span class="flex-1">Item Description</span>
                                 <span class="w-10 text-center">QTY</span>
@@ -588,7 +657,7 @@ if ($linked_dealer_id) {
                 html += `</table>`;
                 return html;
             }
-            let html = `<div class="flex flex-col min-w-[240px] bg-red-50/50 rounded-xl border border-red-100 p-2 shadow-inner">
+            let html = `<div class="flex flex-col w-full max-w-full bg-red-50/50 rounded-xl border border-red-100 p-2 shadow-inner">
                             <div class="flex justify-between text-[7px] font-black text-red-700 uppercase tracking-[0.2em] border-b border-red-100 pb-1.5 mb-2 px-1">
                                 <span class="flex-1">Returned Items</span>
                                 <span class="w-10 text-center">QTY</span>
@@ -659,28 +728,28 @@ if ($linked_dealer_id) {
                     : '';
 
                 html += `<tr class="${rowBg} transition-all border-b border-gray-100 last:border-0 border-l-4 ${rowBorder} group">
-                            <td class="p-4 text-center align-top">
+                            <td class="p-3 text-center align-top">
                                 <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gray-200 text-gray-700 text-[10px] font-black group-hover:bg-gray-300 group-hover:text-black transition-colors shadow-inner">${sn}</span>
                             </td>
-                            <td class="p-4 align-top">
+                            <td class="p-3 align-top">
                                 <div class="flex flex-col">
                                     <span class="text-[10px] font-black text-gray-900 tracking-tighter">${new Date(t.date).toLocaleDateString('en-GB', {day:'2-digit', month:'short'})}</span>
                                     <span class="text-[9px] font-bold text-gray-600 mt-0.5">${new Date(t.date).getFullYear()}</span>
                                 </div>
                             </td>
-                            <td class="p-4 align-top">
+                            <td class="p-3 align-top overflow-hidden">
                                 ${getProductsHtml(t, false)}
                             </td>
-                            <td class="p-4 text-right align-top tabular-nums">
+                            <td class="p-3 text-right align-top tabular-nums">
                                 ${t.debit > 0 ? `<span class="font-black text-gray-900 text-sm tracking-tighter">${formatCurrency(t.debit)}</span>` : '<span class="text-gray-400 font-bold">-</span>'}
                             </td>
-                            <td class="p-4 text-right align-top tabular-nums">
+                            <td class="p-3 text-right align-top tabular-nums">
                                 ${t.credit > 0 ? `<span class="font-black text-emerald-700 text-sm tracking-tighter">${formatCurrency(t.credit)}</span>` : '<span class="text-gray-400 font-bold">-</span>'}
                             </td>
-                            <td class="p-4 text-right align-top tabular-nums">
+                            <td class="p-3 text-right align-top tabular-nums">
                                 ${t.discount > 0 ? `<span class="font-black text-amber-700 text-sm tracking-tighter">${formatCurrency(t.discount)}</span>` : '<span class="text-gray-400 font-bold">-</span>'}
                             </td>
-                            <td class="p-4 align-top">
+                            <td class="p-3 align-top overflow-hidden">
                                 <div class="flex flex-col gap-1">
                                     <div class="flex items-center gap-2">
                                         <span class="opacity-60 group-hover:opacity-100 transition-opacity">${typeIcon}</span>
@@ -691,13 +760,13 @@ if ($linked_dealer_id) {
                                     ${(t.type === 'Sale' && t.sale_id && salesMap[t.sale_id] && salesMap[t.sale_id].remarks) ? `<span class="text-[10px] font-bold text-gray-700 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 max-w-[180px] truncate" title="${salesMap[t.sale_id].remarks}">${salesMap[t.sale_id].remarks}</span>` : ''}
                                 </div>
                             </td>
-                            <td class="p-4 text-center align-top whitespace-nowrap">
+                            <td class="p-3 text-center align-top whitespace-nowrap">
                                 <span class="text-[10px] font-bold ${t.due_date ? 'text-red-500 bg-red-50 px-2 py-0.5 rounded-full border border-red-100' : 'text-gray-300'}">${t.due_date || '-'}</span>
                             </td>
-                            <td class="p-4 text-right font-black text-red-600 bg-red-50/10 align-top tabular-nums group-hover:bg-red-50/20 transition-colors shadow-inner">
+                            <td class="p-3 text-right font-black text-red-600 bg-red-50/10 align-top tabular-nums group-hover:bg-red-50/20 transition-colors shadow-inner">
                                 <span class="text-sm tracking-tighter">${formatCurrency(t.current_running_balance)}</span>
                             </td>
-                            <td class="p-4 text-center align-top">
+                            <td class="p-3 text-center align-top">
                                 <div class="flex justify-center space-x-1">
                                     ${canEdit ? `
                                         <button onclick="prepareEdit('${t.id}')" class="w-8 h-8 flex items-center justify-center text-blue-400 hover:bg-blue-50 rounded-full transition active:scale-90" title="Edit">
@@ -767,6 +836,15 @@ if ($linked_dealer_id) {
         win.document.close(); win.focus(); setTimeout(() => { win.print(); win.close(); }, 500);
     }
 
+    function resetLedgerPage() {
+        currentPage_Ledger = 1;
+    }
+
+    function applyLedgerDateFilter() {
+        resetLedgerPage();
+        renderTable();
+    }
+
     function applyQuickDate(v) {
         const today = new Date(); let s, e = today;
         if (v === 'today') s = today;
@@ -775,10 +853,11 @@ if ($linked_dealer_id) {
         else if (v === 'all_time') { s = ''; e = ''; }
         document.getElementById('dateFrom').value = s ? s.toISOString().split('T')[0] : '';
         document.getElementById('dateTo').value = e ? e.toISOString().split('T')[0] : '';
+        resetLedgerPage();
         renderTable();
     }
 
-    function clearFilters() { document.getElementById('dateFrom').value = ''; document.getElementById('dateTo').value = ''; renderTable(); }
+    function clearFilters() { document.getElementById('dateFrom').value = ''; document.getElementById('dateTo').value = ''; resetLedgerPage(); renderTable(); }
     
     function openTxnModal(t) { 
         document.getElementById('modalTxnId').value = '';

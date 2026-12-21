@@ -268,6 +268,7 @@ usort($customers, function($a, $b) {
 
             <form action="../actions/process_return.php" method="POST" id="returnForm" onsubmit="validateReturn(event)">
                 <input type="hidden" name="sale_id" value="<?= $sale['id'] ?>">
+                <input type="hidden" name="edit_existing" value="1">
                 
                 <table class="w-full text-left mb-6">
                     <thead>
@@ -283,7 +284,9 @@ usort($customers, function($a, $b) {
                     <tbody class="divide-y divide-gray-50">
                         <?php foreach ($items as $item): 
                             $p = $products[$item['product_id']] ?? null;
-                            $available_to_return = (float)$item['quantity'] - (float)($item['returned_qty'] ?? 0);
+                            $sold_qty = (float)$item['quantity'];
+                            $already_returned = (float)($item['returned_qty'] ?? 0);
+                            $editable_qty = min($sold_qty, $already_returned);
                         ?>
                         <tr class="group hover:bg-gray-50/50 transition-colors">
                             <td class="py-4 px-2">
@@ -295,16 +298,12 @@ usort($customers, function($a, $b) {
                             <td class="py-4 px-2">
                                 <div class="relative group/input">
                                     <input type="number" name="return_qty[<?= $item['id'] ?>]" 
-                                           data-max="<?= $available_to_return ?>" 
+                                           data-max="<?= $sold_qty ?>"
+                                           data-original="<?= $already_returned ?>"
                                            data-price="<?= $item['price_per_unit'] ?>"
-                                           value="0" min="0" max="<?= $available_to_return ?>" step="any"
+                                           value="<?= $editable_qty ?>" min="0" max="<?= $sold_qty ?>" step="any"
                                            oninput="calculateRefundTotal(this)"
-                                           class="return-input w-full p-2 text-center font-black text-teal-700 bg-teal-50/30 border border-teal-100 rounded-lg focus:border-teal-500 focus:bg-white outline-none transition-all <?= $available_to_return <= 0 ? 'opacity-30 pointer-events-none' : '' ?>">
-                                    <?php if($available_to_return <= 0): ?>
-                                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                            <span class="text-[8px] font-black text-gray-400 uppercase bg-white px-1">Full Returned</span>
-                                        </div>
-                                    <?php endif; ?>
+                                           class="return-input w-full p-2 text-center font-black text-teal-700 bg-teal-50/30 border border-teal-100 rounded-lg focus:border-teal-500 focus:bg-white outline-none transition-all">
                                 </div>
                             </td>
                             <td class="py-4 px-2 text-right font-bold text-gray-500">Rs. <?= number_format($item['price_per_unit']) ?></td>
@@ -339,9 +338,9 @@ usort($customers, function($a, $b) {
 
                 <div class="mt-8 flex justify-end gap-3">
                     <a href="sales_history.php" class="px-8 py-3 bg-gray-100 text-gray-500 font-bold rounded-xl hover:bg-gray-200 transition-all">Cancel</a>
-                    <button type="submit" name="process_return" id="submitBtn" disabled
+                    <button type="submit" name="process_return" id="submitBtn"
                             class="px-10 py-3 bg-teal-600 text-white font-black rounded-xl shadow-xl shadow-teal-900/20 hover:bg-teal-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                        Process Return
+                        Update / Process Return
                     </button>
                 </div>
             </form>
@@ -367,25 +366,31 @@ function calculateRefundTotal(input) {
 
 function updateGrandTotal() {
     let total = 0;
+    let originalTotal = 0;
     document.querySelectorAll('.return-input').forEach(input => {
         const val = parseFloat(input.value) || 0;
         const price = parseFloat(input.dataset.price);
+        const original = parseFloat(input.dataset.original) || 0;
         total += val * price;
+        originalTotal += original * price;
     });
 
     total = Math.round(total);
+    originalTotal = Math.round(originalTotal);
     document.getElementById('totalRefundLabel').innerText = 'Rs. ' + total.toLocaleString();
     document.getElementById('finalRefundLabel').innerText = 'Rs. ' + total.toLocaleString();
     document.getElementById('totalRefundInput').value = total;
-
     const btn = document.getElementById('submitBtn');
-    btn.disabled = (total <= 0);
+    btn.disabled = (total <= 0 && originalTotal <= 0);
 }
 
 function validateReturn(event) {
     if (event) event.preventDefault();
     const total = parseFloat(document.getElementById('totalRefundInput').value) || 0;
-    if (total <= 0) {
+    const originalTotal = Array.from(document.querySelectorAll('.return-input')).reduce((sum, input) => {
+        return sum + ((parseFloat(input.dataset.original) || 0) * (parseFloat(input.dataset.price) || 0));
+    }, 0);
+    if (total <= 0 && originalTotal <= 0) {
         showAlert("Please enter a return quantity for at least one item.", "Error");
         return false;
     }
@@ -402,6 +407,10 @@ function validateReturn(event) {
     }, "Process Return?");
     
     return false;
+}
+
+if (document.getElementById('totalRefundInput')) {
+    updateGrandTotal();
 }
 
 // --- Searchable Customer Dropdown Logic ---

@@ -378,9 +378,14 @@ function renderTable() {
                     <td class="p-4 text-right font-black text-red-600">Rs. ${Math.round(item.total_refund).toLocaleString()}</td>
                     <td class="p-4 text-xs italic text-gray-500">${escapeHtml(item.remarks || '-')}</td>
                     <td class="p-4 text-center">
-                        <a href="${printUrl}" target="_blank" class="px-3 py-1.5 bg-teal-50 text-teal-700 hover:bg-teal-600 hover:text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 w-fit mx-auto border border-teal-100 shadow-sm">
-                            <i class="fas fa-print"></i> Receipt
-                        </a>
+                        <div class="flex items-center justify-center gap-1">
+                            <a href="return_product.php?sale_id=${item.sale_id}" class="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 border border-blue-100 shadow-sm" title="Edit already returned quantities">
+                                <i class="fas fa-edit"></i> Edit
+                            </a>
+                            <a href="${printUrl}" target="_blank" class="px-3 py-1.5 bg-teal-50 text-teal-700 hover:bg-teal-600 hover:text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1 border border-teal-100 shadow-sm">
+                                <i class="fas fa-print"></i> Receipt
+                            </a>
+                        </div>
                     </td>
                 </tr>
             `;
